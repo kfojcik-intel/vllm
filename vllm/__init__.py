@@ -13,6 +13,28 @@ import typing
 # other modules are imported.
 import vllm.env_override  # noqa: F401
 
+# WA: transformers _LazyConfigMapping pickling for spawn multiprocessing (XPU)
+try:
+    import copyreg
+    from transformers.models.auto.configuration_auto import _LazyConfigMapping
+
+    _orig_lazy_init = _LazyConfigMapping.__init__
+
+    def _patched_lazy_init(self, mapping=None):
+        if mapping is None:
+            mapping = {}
+        _orig_lazy_init(self, mapping)
+
+    _LazyConfigMapping.__init__ = _patched_lazy_init
+
+    def _pickle_lazy_config(obj):
+        return (_LazyConfigMapping, (dict(obj._mapping),))
+
+    copyreg.pickle(_LazyConfigMapping, _pickle_lazy_config)
+except ImportError:
+    pass
+
+
 MODULE_ATTRS = {
     "AsyncEngineArgs": ".engine.arg_utils:AsyncEngineArgs",
     "EngineArgs": ".engine.arg_utils:EngineArgs",
